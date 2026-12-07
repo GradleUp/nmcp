@@ -41,6 +41,12 @@ internal abstract class DefaultNmcpAggregationExtension(private val project: Pro
         allFiles.from(
             consumerConfiguration
                 .map {
+                    /**
+                     * Check for duplicate project names lazily, when the aggregation is resolved, rather than at configuration time.
+                     * This way, it doesn't break IDE sync.
+                     * See https://github.com/GradleUp/nmcp/issues/281
+                     */
+                    checkDuplicateProjectNames()
                     it.incoming
                     .artifactView {
                         it.lenient(lenient.getOrElse(false))
@@ -60,23 +66,24 @@ internal abstract class DefaultNmcpAggregationExtension(private val project: Pro
             allowEmptyFiles = allowEmptyAggregation,
             publishAllChecksums = publishAllChecksums
         )
+    }
 
-        project.afterEvaluate {
-            val allNames = mutableSetOf<String>()
-            if(!allowDuplicateProjectNames.orElse(false).get()) {
-                project.allprojects {
-                    check(!allNames.contains(it.name.lowercase())) {
-                        """
+    private fun checkDuplicateProjectNames() {
+        if (allowDuplicateProjectNames.orElse(false).get()) {
+            return
+        }
+        val allNames = mutableSetOf<String>()
+        project.allprojects {
+            check(!allNames.contains(it.name.lowercase())) {
+                """
 
-                         Nmcp: some projects have the same name: '${it.name}'. If your projects also have the same groupId, this can create issues when resolving the aggregation.
-                         You can usually resolve this error by renaming your projects (including possibly your root project), or setting a distinct `group` in the colliding projects.
-                         Or you can disable this check by calling `allowDuplicateProjectNames.set(true)`.
-                         See https://github.com/gradle/gradle/issues/847 for more details.
-                        """.trimIndent()
-                    }
-                    allNames.add(it.name.lowercase())
-                }
+                 Nmcp: some projects have the same name: '${it.name}'. If your projects also have the same groupId, this can create issues when resolving the aggregation.
+                 You can usually resolve this error by renaming your projects (including possibly your root project), or setting a distinct `group` in the colliding projects.
+                 Or you can disable this check by calling `allowDuplicateProjectNames.set(true)`.
+                 See https://github.com/gradle/gradle/issues/847 for more details.
+                """.trimIndent()
             }
+            allNames.add(it.name.lowercase())
         }
     }
 
