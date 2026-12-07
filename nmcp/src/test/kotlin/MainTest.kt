@@ -22,6 +22,23 @@ class MainTest {
       assert(result.output.contains("some projects have the same name"))
   }
 
+  @Test
+  fun duplicateNameDoesNotFailConfiguration() {
+    val dst = File("build/testProject")
+    val src = File("testProjects/duplicate-name")
+
+    dst.deleteRecursively()
+    dst.mkdirs()
+
+    src.copyRecursively(dst, overwrite = true)
+
+    // Configuration must succeed so that IDE sync keeps working, see https://github.com/GradleUp/nmcp/issues/281
+    GradleRunner.create()
+        .withProjectDir(dst)
+        .withArguments("help")
+        .build()
+  }
+
     @Test
     fun emptyAggregation() {
         val dst = File("build/testProject")
